@@ -8,29 +8,86 @@
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+ # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
+
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 
 ```
 
 - STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の `cloudfront_distribution_id`："E3VJO1YE5Y5D3Y"
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：HTTP/2 401
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
+2026-12-14T07:18:07.577000+00:00 2026/12/14/[$LATEST]9931050d822d472c80c9982f020d4dda Using model: us.amazon.nova-lite-v1:0
+2026-12-14T07:18:09.251000+00:00 2026/12/14/[$LATEST]9931050d822d472c80c9982f020d4dda Switching to the shared Bedrock role (temporary, for lecture 7): arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock
+2026-12-14T07:18:10.730000+00:00 2026/12/14/[$LATEST]9931050d822d472c80c9982f020d4dda Bedrock response: {"output": {"message": {"content": [{"text": "こんにちは！今日はどんなことをお手伝いできるでしょうか？質問や話したいことがあれば、いつでもどうぞ。楽しい時間を過ごしましょう！"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 2, "outputTokens": 33, "totalTokens": 35, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-14T07:18:10.738000+00:00 2026/12/14/[$LATEST]9931050d822d472c80c9982f020d4dda REPORT RequestId: d80b3d7b-b9a7-48cf-af9a-a56ef6fbe2c2    Duration: 5043.10 ms    Billed Duration: 5406 ms        Memory Size: 128 MB     Max Memory Used: 92 MB       Init Duration: 362.77 ms
 
 ```
 
-- 気づき・疑問：
+- 気づき・疑問：plan で作成（add）だけで、削除や置き換えがないことを確かめてから適用した。自分のアカウントの Bedrock は ThrottlingException（Too many tokens per day）で使えなかったため、ログに「Switching to the shared Bedrock role」が出て、共有の Bedrock で回答していた。Lambda のタイムアウトは 30 秒だが、API Gateway の上限は 29 秒なので、長い処理では API Gateway が先に打ち切ると思った。
+
 
 ## 宿題
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎 
+- やったこと：演習の STEP 5 までを終え、ログで動作確認、公開範囲・構成を整理し、推論の月額を試算した。
+  
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+   - 動作：2026-12-14 07:18（UTC）に「こんにちは」と質問し、回答が返った。モデルは us.amazon.nova-lite-v1:0（共有の Bedrock に切り替え）。トークン数は入力 2・出力 33。実行時間は約 5.0 秒（初回のため Init Duration 約 0.36 秒を含む）、メモリ使用は 92MB / 128MB。
+  - 公開範囲：画面の URL は誰でも開けるが、ログインできるのは allowed_emails に書いた自分のアドレスだけ。サインアップの画面はない。API は Cognito のトークンがないと 401 になり、ログインしないと質問できない（401 のときは Lambda も呼ばれない）。
+  - 構成：画面の配信は CloudFront（aws_cloudfront_distribution）、画面ファイルは S3（aws_s3_bucket）、認証は Cognito（aws_cognito_user_pool・aws_cognito_user）、API の入口は API Gateway、処理は Lambda（aws_lambda_function.chat）、回答の生成は Bedrock（Nova Lite）、ログは CloudWatch Logs。
+  - 月額試算：利用者 100 人 × 1 日 10 回 × 20 日 = 20,000 回と仮定。1 回あたり入力 2・出力 33 トークン（今回のログ）。Nova Lite の単価は入力 0.06 ドル・出力 0.24 ドル（100 万トークンあたり）。入力 40,000 トークンで約 0.0024 ドル、出力 660,000 トークンで約 0.16 ドル、推論の月額は約 0.16 ドル。ただし実際は質問が長く、会話の履歴も入力に含まれるので、入力トークンはもっと増える。Lambda・API Gateway・CloudFront・S3・CloudWatch Logs の料金は別にかかる。
+- AI ツールを使った箇所と、自分で確かめた範囲：手順の確認、月額の計算に Claude を使った。コマンドの実行、plan・apply・curl・ログの結果、ブラウザでのログインと回答は、自分で実行して確かめた。
+- 気づき・疑問：推論の料金はとても安く、費用の多くはモデル以外のサービスや、リソースを残しておく時間で決まりそうだと思った。Codespaces を止めても AWS の料金は止まらないので、片付けを忘れないようにしたい。
 
 ### 実装 の記録
 
@@ -74,6 +131,6 @@
 <!-- 宿題まで書き終え、もう AWS を使わないと決めたときに片付けて、この欄を書いて push します。
      期限を過ぎても発展を続ける場合は「後で行う」を選んで予定の時期を書き、片付けたらこの欄を書き直して push します。 -->
 
-- 片付けの状況：済 / 後で行う（予定の時期：　　）
+- 片付けの状況：済 / 後で行う（予定の時期：2027年1月末。最終課題で使う可能性があるため、それまでに判断する　　）
 - `terraform destroy` の最後の行：
 - state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：
